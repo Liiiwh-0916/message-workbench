@@ -1,0 +1,45 @@
+# ---- secrets ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.ssh-deploy/
+
+# ---- runtime data / local output ----
+runtime/
+output/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.log
+logs/
+.DS_Store
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+vendor/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ---- Java ----
+target/
+*.class
+build/
+out/
+
+# ---- Node ----
+node_modules/
+dist/
+.vite/
+.npm-cache/
+
+# ---- IDE ----
+.idea/
+*.iml
+.vscode/

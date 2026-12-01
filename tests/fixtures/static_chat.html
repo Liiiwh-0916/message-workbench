@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>P03 Static Chat Fixture</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; margin: 2rem; }
+    .page-note { color: #666; margin-bottom: 1rem; }
+    .thread { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; width: 520px; }
+    .message { margin: 0.75rem 0; }
+    .message[data-direction="outbound"] { text-align: right; }
+    .body { display: inline-block; padding: 0.4rem 0.7rem; border-radius: 8px; background: #f0f2f5; }
+    .message[data-direction="outbound"] .body { background: #d9fdd3; }
+    .meta { color: #888; font-size: 12px; margin-top: 0.2rem; }
+  </style>
+</head>
+<body>
+  <h1>P03 Static Chat Fixture</h1>
+  <p class="page-note">This page is a deterministic, local read-only fixture for P03-02.</p>
+
+  <section class="thread" data-conversation-id="conv-static-001" aria-label="Conversation with Test User">
+    <div class="message" data-message-id="msg-001" data-direction="inbound"
+         data-timestamp="2026-11-25T05:10:00Z">
+      <div class="body">P03-STATIC-001</div>
+      <div class="meta">Test User · 13:10</div>
+    </div>
+
+    <div class="message" data-message-id="msg-002" data-direction="outbound"
+         data-timestamp="2026-11-25T05:10:05Z">
+      <div class="body">P03-STATIC-REPLY</div>
+      <div class="meta">Me · 13:10</div>
+    </div>
+  </section>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>observer settle fixture</title></head>
+<body>
+  <main id="messages">
+    <article role="article">
+      <div data-message-id="base-1" aria-label="10:00，你：BASE-1">你发送了<br>BASE-1</div>
+    </article>
+  </main>
+  <script>
+    function addMessage(text, id) {
+      const article = document.createElement('article');
+      article.setAttribute('role', 'article');
+      const node = document.createElement('div');
+      node.setAttribute('data-message-id', id);
+      node.setAttribute('aria-label', '10:01，你：' + text);
+      node.innerText = text;
+      article.appendChild(node);
+      document.getElementById('messages').appendChild(article);
+    }
+    // Added inside the 5s baseline settle window.
+    setTimeout(() => addMessage('TEST-016', 'mid-settle'), 1000);
+    // Added after the settle window; must be a normal new event.
+    setTimeout(() => addMessage('TEST-017', 'mid-after'), 6500);
+  </script>
+</body>
+</html>

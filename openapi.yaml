@@ -1,0 +1,470 @@
+openapi: 3.0.3
+info:
+  title: Message Ingestion ↔ Smart Reply Integration Contract
+  version: 1.0.0-draft
+  description: |
+    P07 双系统集成契约。integration 路径已在 P07-01 的 backend-java 实现；
+    P07-02 才进行 MI 与 SR 的真实 HTTP 联调。
+    现有 /api/v1/conversations/{conversationId}/messages 仅作为 DIRECT 兼容入口，
+    不足以表达 EXTERNAL 交付状态、UNKNOWN 对账和历史隔离。
+servers:
+  - url: http://127.0.0.1:8080
+    description: 智能回复系统（现有本地 Spring Boot，尚未实现 integration 路径）
+tags:
+  - name: Integration
+    description: P07 需要智能回复系统新增/调整的正式接口
+  - name: ExistingCompatibility
+    description: 现有接口，DIRECT 兼容，不满足 EXTERNAL 交付语义
+
+paths:
+  /api/v1/integration/health:
+    get:
+      tags: [Integration]
+      summary: 健康检查
+      operationId: integrationHealth
+      x-contract-status: required-new
+      responses:
+        '200':
+          description: 服务可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/v1/integration/identity-bindings:
+    post:
+      tags: [Integration]
+      summary: 外部用户身份绑定
+      description: 由智能回复系统用户管理模块完成；不得由 MI 自动创建内部用户。
+      operationId: bindExternalIdentity
+      x-contract-status: required-new
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdentityBindingRequest'
+      responses:
+        '200':
+          description: 绑定成功或幂等返回
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityBindingResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/integration/messages:
+    post:
+      tags: [Integration]
+      summary: 提交聚合消息并生成回复
+      description: |
+        EXTERNAL 模式下返回 GENERATED，不代表已发送。
+        同一 clientRequestId 必须幂等返回同一组消息 ID。
+      operationId: submitIntegrationMessage
+      x-contract-status: required-new
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntegrationMessageRequest'
+      responses:
+        '200':
+          description: 已生成（EXTERNAL 时为 GENERATED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationMessageResponse'
+        '409':
+          description: 幂等冲突或状态冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          description: 服务暂时不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 生成超时；必须用原 clientRequestId 查询，不得换新 ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/integration/messages/by-client-request-id/{clientRequestId}:
+    get:
+      tags: [Integration]
+      summary: 按幂等键查询消息处理结果
+      operationId: getIntegrationMessageByClientRequestId
+      x-contract-status: required-new
+      parameters:
+        - name: X-Account-Key
+          in: header
+          required: false
+          schema:
+            type: string
+          description: 可选账号作用域校验
+        - name: clientRequestId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 已找到处理结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationMessageResponse'
+        '404':
+          description: 未找到；确认查询可靠后才可用原幂等键重提
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/integration/messages/{assistantMessageId}/delivery:
+    post:
+      tags: [Integration]
+      summary: 确认回复交付状态
+      description: |
+        原子条件更新；要求 assistant 归属校验、generationAttempt 防旧任务覆盖。
+        GENERATED/UNKNOWN 可转 CONFIRMED/SUPPRESSED；UNKNOWN 可转 CONFIRMED/SUPPRESSED；
+        禁止回退到 GENERATED，禁止 CONFIRMED -> SUPPRESSED。
+      operationId: confirmReplyDelivery
+      x-contract-status: required-new
+      parameters:
+        - name: X-Account-Key
+          in: header
+          required: false
+          schema:
+            type: string
+          description: 可选账号作用域校验
+        - name: assistantMessageId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeliveryConfirmationRequest'
+      responses:
+        '200':
+          description: 确认成功或幂等返回
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryConfirmationResponse'
+        '409':
+          description: 旧 attempt 或非法状态转换
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/conversations/{conversationId}/messages:
+    post:
+      tags: [ExistingCompatibility]
+      summary: 现有 Spring Boot 消息接口（DIRECT 兼容）
+      description: |
+        现有实现：同步返回、单 content、assistant COMPLETED、无 delivery_state、
+        无按 clientMsgId 查询。不得用于声称 EXTERNAL 交付已确认。
+      operationId: existingSendMessage
+      x-contract-status: existing
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExistingSendRequest'
+      responses:
+        '200':
+          description: 现有同步响应包络
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExistingEnvelope'
+
+components:
+  responses:
+    ValidationError:
+      description: 参数校验失败
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status, service, version, time]
+      properties:
+        status:
+          type: string
+          example: ok
+        service:
+          type: string
+          example: smart-reply
+        version:
+          type: string
+          example: '1.0'
+        time:
+          type: string
+          format: date-time
+
+    IdentityBindingRequest:
+      type: object
+      required: [accountKey, externalUserId, clientBindingId]
+      properties:
+        accountKey:
+          type: string
+          description: Facebook 运营账号别名
+        externalUserId:
+          type: string
+          description: 平台外部用户标识；不得自动当作内部 userId
+        displayName:
+          type: string
+          nullable: true
+        clientBindingId:
+          type: string
+          description: 绑定幂等键
+        metadata:
+          type: object
+          additionalProperties: true
+
+    IdentityBindingResponse:
+      type: object
+      required: [bindingId, externalUserId, userId, confidence, created, traceId]
+      properties:
+        bindingId:
+          type: string
+        externalUserId:
+          type: string
+        userId:
+          type: string
+        confidence:
+          type: string
+          enum: [CONFIRMED, PENDING, REJECTED]
+        created:
+          type: boolean
+        traceId:
+          type: string
+
+    IntegrationMessageRequest:
+      type: object
+      required:
+        - accountKey
+        - threadKey
+        - externalUserId
+        - clientRequestId
+        - batchId
+        - eventIds
+        - content
+        - deliveryMode
+      properties:
+        accountKey:
+          type: string
+        threadKey:
+          type: string
+          description: MI 本地线程键，不直接作为内部 userId
+        externalUserId:
+          type: string
+        clientRequestId:
+          type: string
+          description: 幂等键；重试必须复用
+        batchId:
+          type: string
+        eventIds:
+          type: array
+          minItems: 1
+          items:
+            type: string
+          description: 原始事件顺序；SR 必须保留/回显
+        content:
+          type: string
+          description: MI 聚合后的单次用户表达
+        occurredAt:
+          type: string
+          format: date-time
+          nullable: true
+        deliveryMode:
+          type: string
+          enum: [EXTERNAL, DIRECT]
+        sourceMessageId:
+          type: string
+          nullable: true
+        metadata:
+          type: object
+          additionalProperties: true
+
+    IntegrationMessageResponse:
+      type: object
+      required:
+        - traceId
+        - clientRequestId
+        - userId
+        - conversationId
+        - userMessageId
+        - assistantMessageId
+        - action
+        - generationStatus
+        - deliveryState
+        - retryable
+      properties:
+        traceId:
+          type: string
+        clientRequestId:
+          type: string
+        userId:
+          type: string
+        conversationId:
+          type: string
+        userMessageId:
+          type: string
+        assistantMessageId:
+          type: string
+        action:
+          $ref: '#/components/schemas/Action'
+        content:
+          type: string
+          nullable: true
+        generationStatus:
+          type: string
+          enum: [PENDING, COMPLETED, FAILED, SILENT, HANDOFF]
+        deliveryState:
+          $ref: '#/components/schemas/DeliveryState'
+        retryable:
+          type: boolean
+        latencyMs:
+          type: integer
+          nullable: true
+        errorCode:
+          type: string
+          nullable: true
+
+    DeliveryConfirmationRequest:
+      type: object
+      required: [deliveryState, generationAttempt]
+      properties:
+        deliveryState:
+          type: string
+          enum: [CONFIRMED, SUPPRESSED, UNKNOWN]
+        reason:
+          type: string
+          nullable: true
+        generationAttempt:
+          type: integer
+          minimum: 1
+          description: 生成版本 fencing token
+        userId:
+          type: string
+          nullable: true
+          description: 可选的归属校验字段；提供时必须与 assistant 所属用户一致
+        conversationId:
+          type: string
+          nullable: true
+          description: 可选的归属校验字段；提供时必须与 assistant 所属会话一致
+
+    DeliveryConfirmationResponse:
+      type: object
+      required: [assistantMessageId, deliveryState]
+      properties:
+        assistantMessageId:
+          type: string
+        deliveryState:
+          $ref: '#/components/schemas/DeliveryState'
+        deliveredAt:
+          type: string
+          format: date-time
+          nullable: true
+        reason:
+          type: string
+          nullable: true
+
+    Action:
+      type: string
+      description: |
+        CHAT/ANSWER=正常回复；INVITE=受授权约束的邀请；END=终止后续自动回复；
+        HANDOFF=仅人工处理，不自动发送；SILENT=无助手内容；
+        REFUSE=明确拒绝，默认不自动发送；STOP=停联，取消待执行。
+      enum: [CHAT, ANSWER, INVITE, END, HANDOFF, SILENT, REFUSE, STOP]
+
+    DeliveryState:
+      type: string
+      enum: [GENERATED, CONFIRMED, SUPPRESSED, UNKNOWN]
+      description: |
+        GENERATED 未发送；CONFIRMED 已确认发送；SUPPRESSED 禁止/取消；
+        UNKNOWN 结果未知，禁止盲目重发。
+
+    ErrorResponse:
+      type: object
+      required: [code, message, retryable]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        traceId:
+          type: string
+          nullable: true
+        retryable:
+          type: boolean
+        details:
+          type: object
+          additionalProperties: true
+
+    ExistingSendRequest:
+      type: object
+      required: [clientMsgId, content]
+      properties:
+        clientMsgId:
+          type: string
+        content:
+          type: string
+        retry:
+          type: boolean
+        polish:
+          type: boolean
+        deliveryMode:
+          type: string
+          enum: [DIRECT, EXTERNAL]
+          description: 现有实现默认 DIRECT；EXTERNAL 支持是 SR 待新增能力
+
+    ExistingEnvelope:
+      type: object
+      required: [code, message, traceId, retryable]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        traceId:
+          type: string
+        retryable:
+          type: boolean
+        data:
+          type: object
+          nullable: true
+          additionalProperties: true
