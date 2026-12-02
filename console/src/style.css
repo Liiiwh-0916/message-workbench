@@ -637,3 +637,31 @@ svg { flex: 0 0 auto; }
 .translation-box p { margin: 4px 0 0; color: var(--text-2); font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; }
 .translation-box .translation-error { color: var(--red); }
 .message-group.outbound .translation-box { text-align: left; }
+/* Batch synthetic ingress */
+.batch-modal { width: min(620px, calc(100vw - 32px)); }
+.batch-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 14px; padding: 4px 0 2px; }
+.batch-form label { display: flex; flex-direction: column; gap: 6px; color: var(--text-2); font-size: 12px; font-weight: 500; }
+.batch-form input { width: 100%; height: 34px; padding: 0 9px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); color: var(--text); font-size: 14px; }
+.batch-form input:disabled { background: var(--surface-soft); color: var(--text-3); }
+.batch-prefix { grid-column: span 4; }
+.batch-warning { display: flex; align-items: flex-start; gap: 7px; margin-top: 16px; padding: 9px 11px; border-radius: 5px; background: var(--surface-soft); color: var(--text-3); font-size: 12px; line-height: 1.5; }
+.batch-warning svg { flex: 0 0 auto; margin-top: 1px; }
+.batch-progress { margin-top: 18px; padding-top: 15px; border-top: 1px solid var(--line-soft); }
+.batch-progress-head { display: flex; align-items: center; justify-content: space-between; color: var(--text-2); font-size: 13px; }
+.batch-progress-head span { display: inline-flex; align-items: center; gap: 6px; }
+.batch-progress-head b { font-size: 13px; font-weight: 600; }
+.batch-bar { height: 4px; margin-top: 9px; overflow: hidden; border-radius: 3px; background: var(--line-soft); }
+.batch-bar i { display: block; height: 100%; border-radius: inherit; background: var(--blue); transition: width .2s ease; }
+.batch-metrics { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.batch-metrics div { min-width: 0; }
+.batch-metrics span { display: block; color: var(--text-3); font-size: 11px; }
+.batch-metrics b { display: block; margin-top: 3px; color: var(--text); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.batch-metrics b.bad { color: var(--red); }
+.batch-note, .batch-error { margin-top: 10px; font-size: 12px; line-height: 1.5; }
+.batch-note { color: var(--text-3); }
+.batch-error { color: var(--red); }
+@media (max-width: 760px) {
+  .batch-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .batch-prefix { grid-column: span 2; }
+  .batch-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

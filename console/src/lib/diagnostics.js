@@ -13,6 +13,7 @@ export const deliveryStateText = {
 export const sourceText = {
   bitbrowser_dom: '浏览器观察', manual_assisted: '人工录入', observed_confirmed: '操作者确认',
   synthetic: '合成测试',
+  synthetic_batch: '批量合成测试',
 }
 
 const logKindMap = {

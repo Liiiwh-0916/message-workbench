@@ -129,6 +129,20 @@ RawMessage
 - 外部 API 交付一致性（P04-02B P0）仍属于集成阶段。
 - 真实浏览器页面关闭后需要人工重新打开再连接。
 
+## 批量录入与并发测试
+
+在「诊断中心 → 更多 → 批量录入」中可配置：
+
+- 消息数量；
+- 并发 HTTP 请求数；
+- 测试会话数；
+- 请求间隔；
+- 消息前缀。
+
+批量消息写入 `console_lab` 测试会话，使用 `batchMode: true`，不会进入真实收件箱，也不会自动发送。面板展示成功、失败、重复、吞吐和 P50/P95 请求延迟。
+
+并发数只代表 HTTP 写入压力；批次处理和 AI 生成仍由工作流异步执行。工作流停止时，消息只会进入缓冲区。
+
 ## 验收与压力测试
 
 ```bash
@@ -139,7 +153,7 @@ python3 p06_audit.py    # 100 条事件/批次/回复关联审计
 
 ## 与智能回复系统联调
 
-MI 默认 `MockReplyProvider`。切换正式 Integration API：
+默认 `.env.example` 使用 Integration Provider；本地 Mock：
 
 ```bash
 P05_PROVIDER=INTEGRATION \

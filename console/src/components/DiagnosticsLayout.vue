@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { AlertCircle, FlaskConical, MoreHorizontal, RefreshCw } from 'lucide-vue-next'
+import { AlertCircle, FlaskConical, ListPlus, MoreHorizontal, RefreshCw } from 'lucide-vue-next'
 import DiagnosticEventList from './DiagnosticEventList.vue'
 import DiagnosticEventDetail from './DiagnosticEventDetail.vue'
 import DiagnosticChain from './DiagnosticChain.vue'
@@ -16,7 +16,7 @@ const props = defineProps({
   logs: { type: Array, default: () => [] },
   status: { type: Object, default: null },
 })
-const emit = defineEmits(['refresh', 'test'])
+const emit = defineEmits(['refresh', 'test', 'batch-test'])
 const mode = ref('events')
 const developerTab = ref('batches')
 const selectedEventId = ref(null)
@@ -78,6 +78,7 @@ function timeOf(value) {
           <summary title="更多操作"><MoreHorizontal :size="18" /></summary>
           <div>
             <button @click="$emit('test')"><FlaskConical :size="14" />合成测试</button>
+            <button @click="$emit('batch-test')"><ListPlus :size="14" />批量录入</button>
             <button @click="mode = 'developer'">开发者工具</button>
           </div>
         </details>

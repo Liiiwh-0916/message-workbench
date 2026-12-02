@@ -8,6 +8,7 @@ import ChatPanel from './components/ChatPanel.vue'
 import ConversationDetail from './components/ConversationDetail.vue'
 import DiagnosticsLayout from './components/DiagnosticsLayout.vue'
 import SetupPanel from './components/SetupPanel.vue'
+import BatchIngestModal from './components/BatchIngestModal.vue'
 import { replyStatus } from './lib/status.js'
 
 const state = reactive({
@@ -15,7 +16,7 @@ const state = reactive({
   loading: true, error: '', lastUpdated: null, busy: false, autoRefresh: true,
   view: 'inbox', selectedConversationKey: null, search: '', filter: 'all',
   detailsOpen: false,
-  testOpen: false, releaseOpen: false, releaseVerified: false,
+  testOpen: false, batchOpen: false, releaseOpen: false, releaseVerified: false,
   releaseTarget: '', releaseError: '', names: {},
 })
 const manual = reactive({ open: false, name: '', account: 'p07-account', thread: '', external: '', content: '', key: '', error: '', reuseCurrent: true })
@@ -30,7 +31,7 @@ let timer = null
 let refreshPromise = null
 
 const isBusinessEvent = (event) => {
-  if (event?.source === 'synthetic') return false
+  if (event?.source?.startsWith('synthetic')) return false
   return !/^(console_lab|sim-|dryrun-)/.test(event?.conversation_key || '')
 }
 const scopedEvents = computed(() => state.view === 'inbox' ? state.events.filter(isBusinessEvent) : state.events)
@@ -637,7 +638,7 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
     <DiagnosticsLayout
       v-else :events="state.events" :batches="state.batches" :replies="state.replies"
       :risks="state.risks" :logs="state.logs" :status="state.status"
-      @refresh="refresh" @test="state.testOpen = true"
+      @refresh="refresh" @test="state.testOpen = true" @batch-test="state.batchOpen = true"
     />
 
     <div v-if="manual.open" class="modal-backdrop" @click.self="closeManual">
@@ -678,6 +679,8 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
         <footer><button class="secondary-button" @click="state.stopConfirmOpen = false">取消</button><button class="stop-button" :disabled="state.busy" @click="confirmStopExperiment"><Square :size="14" />确认停止</button></footer>
       </section>
     </div>
+
+    <BatchIngestModal v-if="state.batchOpen" :engine-running="!!state.status?.running" @close="state.batchOpen = false" @done="refreshAfterAction" />
 
     <div v-if="state.testOpen" class="modal-backdrop" @click.self="state.testOpen = false">
       <section class="modal narrow">

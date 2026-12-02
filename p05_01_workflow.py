@@ -931,13 +931,14 @@ class WorkflowEngine:
 
     def submit_synthetic(self, content: str, test_key: str | None = None,
                          account_key: str | None = None, conversation_key: str | None = None,
-                         user_key: str = "p05_synthetic_user", now: float | None = None) -> IngestResult:
+                         user_key: str = "p05_synthetic_user", now: float | None = None,
+                         batch_mode: bool = False) -> IngestResult:
         with self.lock:
             account = account_key or self.config.account_key
             conversation = conversation_key or self.config.conversation_key
             self._ensure_synthetic_identity(account, conversation, user_key)
             raw = p.RawMessage(
-                source="synthetic",
+                source="synthetic_batch" if batch_mode else "synthetic",
                 account_key=account,
                 conversation_key=conversation,
                 content=content,
@@ -1096,7 +1097,9 @@ class WorkflowEngine:
         reply_id = "reply_" + batch.batch_id
         if provider_reply.content or provider_reply.status not in (ReplyStatus.TIMEOUT, ReplyStatus.ERROR):
             self.store.save_reply(reply_id, batch, provider_reply)
-            if state == WorkflowState.GENERATED and self.auto_send_enabled:
+            batch_only_test = any(getattr(event, "source", "") == "synthetic_batch"
+                                  for event in batch.events)
+            if state == WorkflowState.GENERATED and self.auto_send_enabled and not batch_only_test:
                 try:
                     self.enqueue_reply(reply_id)
                     self._log("reply_auto_enqueued", replyId=reply_id,

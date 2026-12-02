@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from p05_01_workflow import WorkflowEngine
+from p05_reply_provider import MockReplyProvider
 from p07_02_integration import IntegrationIdentity, IntegrationReplyProvider
 
 
@@ -172,6 +173,20 @@ class SendReplyTests(unittest.TestCase):
             result = engine.process_send_queue(sender)
             self.assertEqual(result["send"]["status"], "SENT_UNVERIFIED")
             self.assertEqual(len(sender.calls), 1)
+            engine.close()
+
+    def test_batch_synthetic_never_auto_enqueues(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            engine = WorkflowEngine(Path(tmp) / "send.sqlite3",
+                                    provider=MockReplyProvider(),
+                                    clock=lambda: 0.0)
+            engine.auto_send_enabled = True
+            engine.start()
+            engine.submit_synthetic("batch", test_key="batch-one", batch_mode=True, now=0.0)
+            engine.tick(4.0)
+            reply = engine.store.list_replies()[0]
+            self.assertIsNone(reply["send_status"])
+            self.assertEqual(engine.queue_state()["queuedCount"], 0)
             engine.close()
 
     def test_auto_send_with_approval_creates_pending_approval(self):

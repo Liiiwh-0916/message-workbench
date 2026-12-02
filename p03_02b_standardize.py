@@ -187,7 +187,7 @@ class EventRegistry:
             return self._events[stable_key]
 
         direction = raw.direction if raw.direction in ("inbound", "outbound", "unknown") else "unknown"
-        if raw.source == "synthetic":
+        if raw.source in ("synthetic", "synthetic_batch"):
             identity_confidence = "synthetic_test"
             eligibility_scope = "test"
         elif raw.source in ("manual_assisted", "observed_confirmed"):

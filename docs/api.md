@@ -66,11 +66,31 @@ Base URL：`http://127.0.0.1:8101/api/v1`
   "content": "测试消息",
   "testKey": "idempotency-key",
   "conversationKey": "console_lab",
-  "userKey": "console_operator"
+  "userKey": "console_operator",
+  "batchMode": false
 }
 ```
 
 返回 `eventId`、状态、是否重复、是否缓冲。
+
+批量并发测试时传 `batchMode: true`：
+
+```json
+{
+  "content": "并发测试 #1",
+  "testKey": "batch-run-1",
+  "conversationKey": "console_lab/batch-run/0",
+  "userKey": "console_operator/0",
+  "batchMode": true
+}
+```
+
+`batchMode: true` 的事件：
+
+- 来源为 `synthetic_batch`；
+- 仅在测试会话中可见，不进入真实业务收件箱；
+- 不进入自动发送队列；
+- 并发写入时由多个 HTTP 请求共同构成压力，工作流内部仍按批次异步处理。
 
 ## 查询
 
@@ -91,4 +111,4 @@ Base URL：`http://127.0.0.1:8101/api/v1`
 
 交付状态：`GENERATED` / `CONFIRMED` / `SUPPRESSED` / `UNKNOWN`
 
-数据来源：`synthetic`（合成） / `bitbrowser_dom`（真实只读观察）
+数据来源：`synthetic`（单条合成） / `synthetic_batch`（批量合成） / `bitbrowser_dom`（真实只读观察）

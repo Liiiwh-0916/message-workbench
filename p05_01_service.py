@@ -31,6 +31,7 @@ class SyntheticMessage(BaseModel):
     accountKey: str | None = None
     conversationKey: str | None = None
     userKey: str = "p05_synthetic_user"
+    batchMode: bool = False
 
 
 class ReconcileSendRequest(BaseModel):
@@ -524,6 +525,7 @@ def create_app(engine: WorkflowEngine | None = None) -> FastAPI:
         result = app.state.engine.submit_synthetic(
             req.content, test_key=req.testKey, account_key=req.accountKey,
             conversation_key=req.conversationKey, user_key=req.userKey,
+            batch_mode=req.batchMode,
         )
         return result.to_dict()
 
