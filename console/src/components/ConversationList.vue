@@ -1,5 +1,5 @@
 <script setup>
-import { MessageSquare, PenLine, Search, X } from 'lucide-vue-next'
+import { ListPlus, MessageSquare, PenLine, Search, X } from 'lucide-vue-next'
 import { replyStatus } from '../lib/status.js'
 
 defineProps({
@@ -8,14 +8,17 @@ defineProps({
   search: { type: String, default: '' },
   filter: { type: String, default: 'all' },
 })
-defineEmits(['select', 'manual', 'update:search', 'update:filter'])
+defineEmits(['select', 'manual', 'batch-manual', 'update:search', 'update:filter'])
 </script>
 
 <template>
   <aside class="conversation-panel">
     <div class="conversation-head">
       <div><h2>会话</h2><span>{{ conversations.length }}</span></div>
-      <button class="icon-button" title="录入消息" @click="$emit('manual')"><PenLine :size="17" /></button>
+      <div class="conversation-head-actions">
+        <button class="icon-button" title="录入消息" @click="$emit('manual')"><PenLine :size="17" /></button>
+        <button class="icon-button" title="批量录入多个会话" @click="$emit('batch-manual')"><ListPlus :size="17" /></button>
+      </div>
     </div>
     <div class="search-wrap">
       <Search :size="15" />
