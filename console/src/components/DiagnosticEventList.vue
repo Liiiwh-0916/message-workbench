@@ -1,13 +1,15 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { Search } from 'lucide-vue-next'
-import { abnormalReason, eventCategory, pendingText, replyForEvent, stateLabel } from '../lib/diagnostics.js'
+import { abnormalReason, eventCategory, isAcknowledgedException, isAcknowledgedPending, isException, isPending, pendingText, replyForEvent, stateLabel } from '../lib/diagnostics.js'
 
 const props = defineProps({
   events: { type: Array, default: () => [] },
   batches: { type: Array, default: () => [] },
   replies: { type: Array, default: () => [] },
   risks: { type: Array, default: () => [] },
+  baselineAt: { type: String, default: null },
+  pendingBaselineAt: { type: String, default: null },
   selectedId: { type: String, default: null },
 })
 const emit = defineEmits(['select'])
@@ -30,10 +32,14 @@ const filters = [
 const allRows = computed(() => props.events.map((event) => {
   const reply = replyForEvent(event, props.batches, props.replies)
   const risks = props.risks.filter((r) => r.event_id === event.event_id)
+  const exception = isException(event, null, reply, risks)
+  const pending = isPending(event, reply)
   return {
     event, reply, risk: risks[0] || null,
-    category: eventCategory(event, reply, risks),
+    category: eventCategory(event, reply, risks, props.baselineAt, props.pendingBaselineAt),
     reason: abnormalReason(event, null, reply, risks),
+    acknowledged: (exception && isAcknowledgedException(event, props.baselineAt))
+      || (pending && isAcknowledgedPending(event, reply, props.pendingBaselineAt)),
     state: stateLabel(event.state),
     pendingLabel: pendingText(event, reply),
     time: event.updated_at || event.observedAt,
@@ -90,7 +96,7 @@ function choose(id) { emit('select', id) }
           </span>
           <span class="event-line-2">
             <span v-if="row.category === 'exception'" class="event-reason" dir="auto">{{ row.reason || row.state }}</span>
-            <em v-else :class="{ warn: row.category === 'pending' }">{{ row.category === 'pending' ? row.pendingLabel : row.state }}</em>
+            <em v-else :class="{ warn: row.category === 'pending' }">{{ row.category === 'pending' ? row.pendingLabel : (row.acknowledged ? '已归档' : row.state) }}</em>
           </span>
         </button>
       </section>

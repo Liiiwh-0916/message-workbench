@@ -285,6 +285,8 @@ def create_app(engine: WorkflowEngine | None = None) -> FastAPI:
         data["queuedCount"] = queue_state["queuedCount"]
         data["sendApprovalRequired"] = queue_state["approvalRequired"]
         data["pendingApprovalCount"] = queue_state["pendingApprovalCount"]
+        data["diagnosticBaselineAt"] = app.state.engine.store.exception_baseline()
+        data["diagnosticPendingBaselineAt"] = app.state.engine.store.pending_baseline()
         data["sendJitterMinSeconds"] = queue_state["sendJitterMinSeconds"]
         data["sendJitterMaxSeconds"] = queue_state["sendJitterMaxSeconds"]
         data["nextSendInSeconds"] = queue_state["nextSendInSeconds"]
@@ -461,6 +463,14 @@ def create_app(engine: WorkflowEngine | None = None) -> FastAPI:
     @app.post("/api/v1/settings/send-approval")
     def set_send_approval(req: ApprovalSettingsRequest) -> dict:
         return app.state.engine.set_send_approval(req.required)
+
+    @app.post("/api/v1/diagnostics/clear-exceptions")
+    def clear_diagnostic_exceptions() -> dict:
+        return app.state.engine.clear_diagnostic_exceptions()
+
+    @app.post("/api/v1/diagnostics/clear-pending")
+    def clear_diagnostic_pending() -> dict:
+        return app.state.engine.clear_diagnostic_pending()
 
     @app.get("/api/v1/send-queue")
     def send_queue() -> dict:

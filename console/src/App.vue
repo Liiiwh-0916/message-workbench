@@ -551,6 +551,24 @@ async function submitManual() {
     await refreshAfterAction()
   } catch (error) { manual.error = error?.message || '录入失败' } finally { state.busy = false }
 }
+async function clearDiagnosticExceptions() {
+  if (!window.confirm('把当前所有异常标记为已归档？历史记录会保留，之后新产生的异常继续记录。')) return
+  state.busy = true
+  try {
+    const response = await fetch('/api/v1/diagnostics/clear-exceptions', { method: 'POST' })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    await refreshAfterAction()
+  } catch (error) { state.error = error?.message || '清理异常失败' } finally { state.busy = false }
+}
+async function clearDiagnosticPending() {
+  if (!window.confirm('把当前所有待处理事件标记为已归档？历史记录会保留，之后新产生的待处理继续记录。')) return
+  state.busy = true
+  try {
+    const response = await fetch('/api/v1/diagnostics/clear-pending', { method: 'POST' })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    await refreshAfterAction()
+  } catch (error) { state.error = error?.message || '清理待处理失败' } finally { state.busy = false }
+}
 async function submitSynthetic() {
   if (!synthetic.content.trim()) return
   state.busy = true
@@ -639,7 +657,7 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
     <DiagnosticsLayout
       v-else :events="state.events" :batches="state.batches" :replies="state.replies"
       :risks="state.risks" :logs="state.logs" :status="state.status"
-      @refresh="refresh" @test="state.testOpen = true" @batch-test="state.batchOpen = true"
+      @refresh="refresh" @test="state.testOpen = true" @batch-test="state.batchOpen = true" @clear-exceptions="clearDiagnosticExceptions" @clear-pending="clearDiagnosticPending"
     />
 
     <div v-if="manual.open" class="modal-backdrop" @click.self="closeManual">

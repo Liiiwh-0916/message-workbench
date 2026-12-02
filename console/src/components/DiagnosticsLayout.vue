@@ -6,7 +6,7 @@ import DiagnosticEventDetail from './DiagnosticEventDetail.vue'
 import DiagnosticChain from './DiagnosticChain.vue'
 import DeveloperTools from './DeveloperTools.vue'
 import JsonViewer from './JsonViewer.vue'
-import { batchForEvent, buildChain, countOverview, isException, replyForEvent, riskForEvent, riskReasonText, sourceLabel, stateLabel } from '../lib/diagnostics.js'
+import { batchForEvent, buildChain, countOverview, isAcknowledgedException, isAcknowledgedPending, isException, isPending, replyForEvent, riskForEvent, riskReasonText, sourceLabel, stateLabel } from '../lib/diagnostics.js'
 
 const props = defineProps({
   events: { type: Array, default: () => [] },
@@ -16,12 +16,12 @@ const props = defineProps({
   logs: { type: Array, default: () => [] },
   status: { type: Object, default: null },
 })
-const emit = defineEmits(['refresh', 'test', 'batch-test'])
+const emit = defineEmits(['refresh', 'test', 'batch-test', 'clear-exceptions', 'clear-pending'])
 const mode = ref('events')
 const developerTab = ref('batches')
 const selectedEventId = ref(null)
 const selectedRiskId = ref(null)
-const overview = computed(() => countOverview(props.events, props.replies, props.risks))
+const overview = computed(() => countOverview(props.events, props.replies, props.risks, props.status?.diagnosticBaselineAt, props.status?.diagnosticPendingBaselineAt))
 
 const orderedEvents = computed(() => [...props.events].sort((a, b) => {
   const ar = isException(a, batchForEvent(a, props.batches), replyForEvent(a, props.batches, props.replies), riskForEvent(a, props.risks))
@@ -29,9 +29,21 @@ const orderedEvents = computed(() => [...props.events].sort((a, b) => {
   if (ar !== br) return ar ? -1 : 1
   return String(b.updated_at || b.observedAt || '').localeCompare(String(a.updated_at || a.observedAt || ''))
 }))
-watch(orderedEvents, (list) => {
-  if (!list.some((e) => e.event_id === selectedEventId.value)) selectedEventId.value = list[0]?.event_id || null
-}, { immediate: true })
+function archivedEvent(event) {
+  const reply = replyForEvent(event, props.batches, props.replies)
+  const risks = riskForEvent(event, props.risks)
+  return (isException(event, batchForEvent(event, props.batches), reply, risks)
+      && isAcknowledgedException(event, props.status?.diagnosticBaselineAt))
+    || (isPending(event, reply)
+      && isAcknowledgedPending(event, reply, props.status?.diagnosticPendingBaselineAt))
+}
+watch([orderedEvents, () => props.status?.diagnosticBaselineAt, () => props.status?.diagnosticPendingBaselineAt],
+  ([list]) => {
+    const current = list.find((e) => e.event_id === selectedEventId.value)
+    if (current && !archivedEvent(current)) return
+    const next = list.find((e) => !archivedEvent(e)) || list[0]
+    selectedEventId.value = next?.event_id || null
+  }, { immediate: true })
 
 const event = computed(() => props.events.find((e) => e.event_id === selectedEventId.value) || null)
 const batch = computed(() => batchForEvent(event.value, props.batches))
@@ -79,6 +91,8 @@ function timeOf(value) {
           <div>
             <button @click="$emit('test')"><FlaskConical :size="14" />合成测试</button>
             <button @click="$emit('batch-test')"><ListPlus :size="14" />批量录入</button>
+            <button @click="$emit('clear-exceptions')">清空当前异常</button>
+            <button @click="$emit('clear-pending')">清空当前待处理</button>
             <button @click="mode = 'developer'">开发者工具</button>
           </div>
         </details>
@@ -86,7 +100,7 @@ function timeOf(value) {
     </header>
 
     <div v-if="mode === 'events'" class="diag-event-layout">
-      <DiagnosticEventList :events="orderedEvents" :batches="batches" :replies="replies" :risks="risks" :selected-id="selectedEventId" @select="selectedEventId = $event" />
+      <DiagnosticEventList :events="orderedEvents" :batches="batches" :replies="replies" :risks="risks" :baseline-at="status?.diagnosticBaselineAt" :pending-baseline-at="status?.diagnosticPendingBaselineAt" :selected-id="selectedEventId" @select="selectedEventId = $event" />
       <DiagnosticEventDetail :event="event" :batch="batch" :reply="reply" :risks="risks" :logs="logs" @open-batch="developerTab = 'batches'; mode = 'developer'" />
       <DiagnosticChain :nodes="chain" />
     </div>

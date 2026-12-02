@@ -140,9 +140,25 @@ export function pendingText(event, reply) {
   return '待处理'
 }
 
-export function eventCategory(event, reply, risks = []) {
-  if (isException(event, null, reply, risks)) return 'exception'
-  if (isPending(event, reply)) return 'pending'
+export function isAcknowledgedException(event, baselineAt) {
+  if (!baselineAt) return false
+  const at = event?.updated_at || event?.observedAt
+  return !!at && String(at) <= String(baselineAt)
+}
+
+export function isAcknowledgedPending(event, reply, baselineAt) {
+  if (!baselineAt || !isPending(event, reply)) return false
+  const at = event?.updated_at || event?.observedAt
+  return !!at && String(at) <= String(baselineAt)
+}
+
+export function eventCategory(event, reply, risks = [], exceptionBaseline = null, pendingBaseline = null) {
+  const exception = isException(event, null, reply, risks)
+  const pending = isPending(event, reply)
+  if (exception && !isAcknowledgedException(event, exceptionBaseline)) return 'exception'
+  if (pending && !isAcknowledgedPending(event, reply, pendingBaseline)) return 'pending'
+  if ((exception && isAcknowledgedException(event, exceptionBaseline))
+      || (pending && isAcknowledgedPending(event, reply, pendingBaseline))) return 'other'
   if (event?.state === 'GENERATED') return 'generated'
   return 'other'
 }
@@ -198,10 +214,11 @@ export function conclusion(event, batch, reply, risks) {
   return { tone: 'muted', title: stateLabel(event?.state), detail: reasonText(event?.reason) || '暂无诊断结论。', stage: '事件处理', next: '查看处理链路。' }
 }
 
-export function countOverview(events, replies, risks) {
+export function countOverview(events, replies, risks, exceptionBaseline = null, pendingBaseline = null) {
   const categories = events.map((event) => {
     const reply = replies.find((x) => x.batch_id === event.batch_id)
-    return eventCategory(event, reply, risks.filter((r) => r.event_id === event.event_id))
+    return eventCategory(event, reply, risks.filter((r) => r.event_id === event.event_id),
+      exceptionBaseline, pendingBaseline)
   })
   return {
     total: categories.length,

@@ -93,6 +93,13 @@ Base URL：`http://127.0.0.1:8101/api/v1`
 - 不进入自动发送队列；
 - 并发写入时由多个 HTTP 请求共同构成压力，工作流内部仍按批次异步处理。
 
+## 诊断基线
+
+- `POST /diagnostics/clear-exceptions`：把当前异常归档，之后新异常继续记录
+- `POST /diagnostics/clear-pending`：把当前待处理归档，之后新待处理继续记录
+
+归档只影响诊断展示和统计，不删除事件或发送证据。
+
 ## 查询
 
 - `GET /events?state=&conversationKey=&limit=`

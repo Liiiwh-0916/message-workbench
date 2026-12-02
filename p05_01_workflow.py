@@ -114,6 +114,12 @@ class WorkflowStore:
               approval_required INTEGER NOT NULL DEFAULT 0,
               updated_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS diagnostic_state (
+              id INTEGER PRIMARY KEY CHECK (id = 1),
+              exception_baseline_at TEXT,
+              pending_baseline_at TEXT,
+              updated_at TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS workflow_risk (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               event_id TEXT,
@@ -129,6 +135,9 @@ class WorkflowStore:
         self._ensure_queue_columns()
         self.db.execute("INSERT OR IGNORE INTO workflow_queue_state(id,paused_reason,approval_required,updated_at) VALUES(1,NULL,0,?)",
                         (self._now(),))
+        self.db.execute("INSERT OR IGNORE INTO diagnostic_state(id,exception_baseline_at,updated_at) VALUES(1,NULL,?)",
+                        (self._now(),))
+        self._ensure_diagnostic_columns()
         self.db.commit()
 
     def _ensure_event_columns(self) -> None:
@@ -391,6 +400,41 @@ class WorkflowStore:
     def pending_approval_count(self) -> int:
         row = self.db.execute("SELECT COUNT(*) c FROM workflow_reply WHERE send_status='PENDING_APPROVAL'").fetchone()
         return int(row["c"]) if row else 0
+
+    def _ensure_diagnostic_columns(self) -> None:
+        cols = {r[1] for r in self.db.execute("PRAGMA table_info(diagnostic_state)").fetchall()}
+        if "pending_baseline_at" not in cols:
+            self.db.execute("ALTER TABLE diagnostic_state ADD COLUMN pending_baseline_at TEXT")
+
+    def pending_baseline(self) -> str | None:
+        row = self.db.execute(
+            "SELECT pending_baseline_at FROM diagnostic_state WHERE id=1"
+        ).fetchone()
+        return row["pending_baseline_at"] if row and row["pending_baseline_at"] else None
+
+    def clear_pending_baseline(self) -> str:
+        now = self._now()
+        self.db.execute(
+            "UPDATE diagnostic_state SET pending_baseline_at=?, updated_at=? WHERE id=1",
+            (now, now),
+        )
+        self.db.commit()
+        return now
+
+    def exception_baseline(self) -> str | None:
+        row = self.db.execute(
+            "SELECT exception_baseline_at FROM diagnostic_state WHERE id=1"
+        ).fetchone()
+        return row["exception_baseline_at"] if row and row["exception_baseline_at"] else None
+
+    def clear_exception_baseline(self) -> str:
+        now = self._now()
+        self.db.execute(
+            "UPDATE diagnostic_state SET exception_baseline_at=?, updated_at=? WHERE id=1",
+            (now, now),
+        )
+        self.db.commit()
+        return now
 
     def queue_paused(self) -> str | None:
         row = self.db.execute("SELECT paused_reason FROM workflow_queue_state WHERE id=1").fetchone()
@@ -705,9 +749,23 @@ class WorkflowEngine:
                     "queuedCount": self.store.queued_count(),
                     "approvalRequired": self.store.send_approval_required(),
                     "pendingApprovalCount": self.store.pending_approval_count(),
-                    "sendJitterMinSeconds": self.send_jitter_min_seconds,
+                    "diagnosticBaselineAt": self.store.exception_baseline(),
+            "diagnosticPendingBaselineAt": self.store.pending_baseline(),
+            "sendJitterMinSeconds": self.send_jitter_min_seconds,
                     "sendJitterMaxSeconds": self.send_jitter_max_seconds,
                     "nextSendInSeconds": max(0.0, round(self._next_send_at - time.monotonic(), 1))}
+
+    def clear_diagnostic_exceptions(self) -> dict[str, Any]:
+        with self.lock:
+            baseline = self.store.clear_exception_baseline()
+            self._log("diagnostic_exceptions_cleared", baselineAt=baseline)
+            return {"baselineAt": baseline, "abnormal": 0}
+
+    def clear_diagnostic_pending(self) -> dict[str, Any]:
+        with self.lock:
+            baseline = self.store.clear_pending_baseline()
+            self._log("diagnostic_pending_cleared", baselineAt=baseline)
+            return {"baselineAt": baseline, "pending": 0}
 
     def resume_send_queue(self) -> dict[str, Any]:
         with self.lock:
