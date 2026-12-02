@@ -188,3 +188,17 @@ P05_INTEGRATION_ACCOUNT_KEY=... \
 - 只有显式人工确认才更新 SR delivery_state。
 
 当前账号只有一个人工可见聊天对象，因此 3 个真实测试用户的业务闭环等待参与者与授权，不应使用合成事件冒充。
+
+## 发送随机间隔
+
+自动发送队列是串行的，并且在两次发送之间加入随机等待：
+
+```text
+P05_SEND_JITTER_ENABLED=true
+P05_SEND_JITTER_MIN_SECONDS=20
+P05_SEND_JITTER_MAX_SECONDS=60
+```
+
+随机间隔发生在一次发送尝试完成后、下一次队列领取之前。等待期间调度器仍会处理入库和 AI 生成。
+
+关闭：`P05_SEND_JITTER_ENABLED=false`，或将最小/最大间隔都设为 `0`。

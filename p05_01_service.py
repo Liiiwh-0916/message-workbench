@@ -181,7 +181,7 @@ class WorkflowScheduler:
                     if self.auto_send and self.send_sender is not None:
                         for _ in range(8):
                             result = self.engine.process_send_queue(self.send_sender)
-                            if result.get("status") in ("IDLE", "PAUSED", "SKIPPED"):
+                            if result.get("status") in ("IDLE", "PAUSED", "SKIPPED", "PACING"):
                                 break
             except Exception:
                 # A scheduler failure must not kill the service; event states remain durable.
@@ -202,6 +202,19 @@ class WorkflowScheduler:
 
 
 
+def _send_jitter_config() -> tuple[float, float]:
+    def value(name: str, default: float) -> float:
+        try:
+            return max(0.0, float(os.getenv(name, str(default))))
+        except ValueError:
+            return default
+    low = value("P05_SEND_JITTER_MIN_SECONDS", 20.0)
+    high = value("P05_SEND_JITTER_MAX_SECONDS", 60.0)
+    if os.getenv("P05_SEND_JITTER_ENABLED", "true").strip().lower() in ("0", "false", "no", "off"):
+        return 0.0, 0.0
+    return low, max(low, high)
+
+
 def _default_engine() -> WorkflowEngine:
     provider_mode = os.getenv("P05_PROVIDER", "MOCK").strip().upper()
     if provider_mode == "INTEGRATION":
@@ -217,6 +230,8 @@ def _default_engine() -> WorkflowEngine:
             os.getenv("P05_DB_PATH", "runtime/p05_workflow.sqlite3"),
             provider=provider,
             risk_snapshot=RiskSnapshot(platform_window_known=True),
+            send_jitter_min_seconds=_send_jitter_config()[0],
+            send_jitter_max_seconds=_send_jitter_config()[1],
         )
     return WorkflowEngine(os.getenv("P05_DB_PATH", "runtime/p05_workflow.sqlite3"))
 
@@ -270,6 +285,9 @@ def create_app(engine: WorkflowEngine | None = None) -> FastAPI:
         data["queuedCount"] = queue_state["queuedCount"]
         data["sendApprovalRequired"] = queue_state["approvalRequired"]
         data["pendingApprovalCount"] = queue_state["pendingApprovalCount"]
+        data["sendJitterMinSeconds"] = queue_state["sendJitterMinSeconds"]
+        data["sendJitterMaxSeconds"] = queue_state["sendJitterMaxSeconds"]
+        data["nextSendInSeconds"] = queue_state["nextSendInSeconds"]
         data["capabilities"] = {
             "canStart": not data["running"],
             "canStop": bool(data["running"]),

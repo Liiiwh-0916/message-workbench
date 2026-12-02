@@ -19,6 +19,7 @@ Base URL：`http://127.0.0.1:8101/api/v1`
 - `providerCalls` / `duplicateCount`
 - `config`：静默、最大等待、单批上限
 - `pending`
+- `sendJitterMinSeconds` / `sendJitterMaxSeconds` / `nextSendInSeconds`
 - `eventCounts` / `batchCounts` / `replyCount`
 - `riskSnapshot`
 - `scheduler`

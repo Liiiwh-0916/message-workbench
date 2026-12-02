@@ -218,6 +218,28 @@ class SendReplyTests(unittest.TestCase):
             self.assertIsNone(engine.store.claim_next_queued())
             engine.close()
 
+    def test_queue_pacing_blocks_second_send_until_jitter_elapsed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            engine = WorkflowEngine(Path(tmp) / "send.sqlite3",
+                                    provider=MockReplyProvider(),
+                                    clock=lambda: 0.0,
+                                    send_jitter_min_seconds=5,
+                                    send_jitter_max_seconds=5)
+            engine.auto_send_enabled = True
+            engine.start()
+            engine.submit_manual("one", "pace-1", "acct", "thread-1", "fb-thread:1", now=0.0)
+            engine.submit_manual("two", "pace-2", "acct", "thread-2", "fb-thread:2", now=0.0)
+            engine.tick(4.0)
+            sender = FakeSender("DRY_RUN")
+            first = engine.process_send_queue(sender)
+            self.assertEqual(first["send"]["status"], "DRY_RUN")
+            self.assertEqual(len(sender.calls), 1)
+            second = engine.process_send_queue(sender)
+            self.assertEqual(second["status"], "PACING")
+            self.assertEqual(len(sender.calls), 1)
+            self.assertGreater(second["nextInSeconds"], 0)
+            engine.close()
+
     def test_send_approval_switch_requires_operator_approval(self):
         with tempfile.TemporaryDirectory() as tmp:
             client = FakeClient()

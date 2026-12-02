@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import concurrent.futures
+import random
 import threading
 import time
 import uuid
@@ -467,7 +468,9 @@ class WorkflowEngine:
                  provider: ReplyProvider | None = None,
                  config: WorkflowConfig | None = None,
                  risk_snapshot: RiskSnapshot | None = None,
-                 clock: Callable[[], float] | None = None):
+                 clock: Callable[[], float] | None = None,
+                 send_jitter_min_seconds: float = 0.0,
+                 send_jitter_max_seconds: float = 0.0):
         self.config = config or WorkflowConfig()
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -488,6 +491,9 @@ class WorkflowEngine:
         # Set by the service from P05_AUTO_SEND_ENABLED. When true, a newly
         # generated reply is automatically submitted to the queue.
         self.auto_send_enabled = False
+        self.send_jitter_min_seconds = max(0.0, float(send_jitter_min_seconds))
+        self.send_jitter_max_seconds = max(self.send_jitter_min_seconds, float(send_jitter_max_seconds))
+        self._next_send_at = 0.0
         self.lock = threading.RLock()
         self.provider_calls = 0
         self.duplicate_count = 0
@@ -698,7 +704,10 @@ class WorkflowEngine:
             return {"pausedReason": self.store.queue_paused(),
                     "queuedCount": self.store.queued_count(),
                     "approvalRequired": self.store.send_approval_required(),
-                    "pendingApprovalCount": self.store.pending_approval_count()}
+                    "pendingApprovalCount": self.store.pending_approval_count(),
+                    "sendJitterMinSeconds": self.send_jitter_min_seconds,
+                    "sendJitterMaxSeconds": self.send_jitter_max_seconds,
+                    "nextSendInSeconds": max(0.0, round(self._next_send_at - time.monotonic(), 1))}
 
     def resume_send_queue(self) -> dict[str, Any]:
         with self.lock:
@@ -754,6 +763,9 @@ class WorkflowEngine:
             paused = self.store.queue_paused()
             if paused:
                 return {"status": "PAUSED", "reason": paused}
+            wait = self._next_send_at - time.monotonic()
+            if wait > 0:
+                return {"status": "PACING", "nextInSeconds": round(wait, 1)}
             row = self.store.claim_next_queued()
             if not row:
                 return {"status": "IDLE"}
@@ -767,6 +779,9 @@ class WorkflowEngine:
                 self._log("send_queue_paused", reason="FAILED", replyId=row["reply_id"])
                 return {"status": "FAILED", "reason": "CLAIMED_SEND_EXCEPTION", "error": str(exc)}
             send_status = (result.get("send") or {}).get("status")
+            if self.send_jitter_max_seconds > 0:
+                self._next_send_at = time.monotonic() + random.uniform(
+                    self.send_jitter_min_seconds, self.send_jitter_max_seconds)
             if send_status in ("FAILED", "UNKNOWN"):
                 self.store.pause_queue(send_status)
                 self._log("send_queue_paused", reason=send_status,
@@ -1169,6 +1184,9 @@ class WorkflowEngine:
             "mockMode": self.provider.mode if isinstance(self.provider, MockReplyProvider) else None,
             "providerCalls": self.provider_calls,
             "duplicateCount": self.duplicate_count,
+            "sendJitterMinSeconds": self.send_jitter_min_seconds,
+            "sendJitterMaxSeconds": self.send_jitter_max_seconds,
+            "nextSendInSeconds": max(0.0, round(self._next_send_at - time.monotonic(), 1)),
             "db": str(self.db_path),
             "config": {
                 "silenceSeconds": self.config.debounce.silence_seconds,
