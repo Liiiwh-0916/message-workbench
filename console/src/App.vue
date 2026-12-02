@@ -569,6 +569,17 @@ async function clearDiagnosticPending() {
     await refreshAfterAction()
   } catch (error) { state.error = error?.message || '清理待处理失败' } finally { state.busy = false }
 }
+async function clearTestRecords() {
+  if (!window.confirm('清理 synthetic、console_lab、sim-/dryrun- 和 TEST- 开头的测试记录？真实会话记录会保留。')) return
+  state.busy = true
+  try {
+    if (state.status?.running) throw new Error('请先停止工作流再清理测试记录')
+    const response = await fetch('/api/v1/diagnostics/clear-test-records', { method: 'POST' })
+    const payload = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(payload.detail || `HTTP ${response.status}`)
+    await refreshAfterAction()
+  } catch (error) { state.error = error?.message || '清理测试记录失败' } finally { state.busy = false }
+}
 async function submitSynthetic() {
   if (!synthetic.content.trim()) return
   state.busy = true
@@ -657,7 +668,7 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
     <DiagnosticsLayout
       v-else :events="state.events" :batches="state.batches" :replies="state.replies"
       :risks="state.risks" :logs="state.logs" :status="state.status"
-      @refresh="refresh" @test="state.testOpen = true" @batch-test="state.batchOpen = true" @clear-exceptions="clearDiagnosticExceptions" @clear-pending="clearDiagnosticPending"
+      @refresh="refresh" @test="state.testOpen = true" @batch-test="state.batchOpen = true" @clear-exceptions="clearDiagnosticExceptions" @clear-pending="clearDiagnosticPending" @clear-test="clearTestRecords"
     />
 
     <div v-if="manual.open" class="modal-backdrop" @click.self="closeManual">

@@ -468,6 +468,13 @@ def create_app(engine: WorkflowEngine | None = None) -> FastAPI:
     def clear_diagnostic_exceptions() -> dict:
         return app.state.engine.clear_diagnostic_exceptions()
 
+    @app.post("/api/v1/diagnostics/clear-test-records")
+    def clear_test_records() -> dict:
+        try:
+            return app.state.engine.clear_test_records()
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
     @app.post("/api/v1/diagnostics/clear-pending")
     def clear_diagnostic_pending() -> dict:
         return app.state.engine.clear_diagnostic_pending()

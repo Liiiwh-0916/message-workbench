@@ -16,7 +16,7 @@ const props = defineProps({
   logs: { type: Array, default: () => [] },
   status: { type: Object, default: null },
 })
-const emit = defineEmits(['refresh', 'test', 'batch-test', 'clear-exceptions', 'clear-pending'])
+const emit = defineEmits(['refresh', 'test', 'batch-test', 'clear-exceptions', 'clear-pending', 'clear-test'])
 const mode = ref('events')
 const developerTab = ref('batches')
 const selectedEventId = ref(null)
@@ -93,6 +93,7 @@ function timeOf(value) {
             <button @click="$emit('batch-test')"><ListPlus :size="14" />批量录入</button>
             <button @click="$emit('clear-exceptions')">清空当前异常</button>
             <button @click="$emit('clear-pending')">清空当前待处理</button>
+            <button @click="$emit('clear-test')">清理测试记录</button>
             <button @click="mode = 'developer'">开发者工具</button>
           </div>
         </details>

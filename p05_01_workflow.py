@@ -750,10 +750,48 @@ class WorkflowEngine:
                     "approvalRequired": self.store.send_approval_required(),
                     "pendingApprovalCount": self.store.pending_approval_count(),
                     "diagnosticBaselineAt": self.store.exception_baseline(),
-            "diagnosticPendingBaselineAt": self.store.pending_baseline(),
-            "sendJitterMinSeconds": self.send_jitter_min_seconds,
+                    "diagnosticPendingBaselineAt": self.store.pending_baseline(),
+                    "sendJitterMinSeconds": self.send_jitter_min_seconds,
                     "sendJitterMaxSeconds": self.send_jitter_max_seconds,
                     "nextSendInSeconds": max(0.0, round(self._next_send_at - time.monotonic(), 1))}
+
+    def clear_test_records(self) -> dict[str, Any]:
+        with self.lock:
+            if self.running:
+                raise ValueError("请先停止工作流再清理测试记录")
+            rows = self.store.db.execute(
+                """SELECT event_id FROM event
+                   WHERE json_extract(event_json,'$.source') IN ('synthetic','synthetic_batch')
+                      OR json_extract(event_json,'$.conversation_key') LIKE 'console_lab%'
+                      OR json_extract(event_json,'$.conversation_key') LIKE 'sim-%'
+                      OR json_extract(event_json,'$.conversation_key') LIKE 'dryrun-%'
+                      OR json_extract(event_json,'$.content') LIKE 'TEST-%'"""
+            ).fetchall()
+            event_ids = [str(r["event_id"]) for r in rows]
+            if not event_ids:
+                return {"events": 0, "batches": 0, "replies": 0}
+            placeholders = ",".join("?" for _ in event_ids)
+            batch_rows = self.store.db.execute(
+                f"SELECT DISTINCT batch_id FROM workflow_event WHERE event_id IN ({placeholders}) AND batch_id IS NOT NULL",
+                event_ids,
+            ).fetchall()
+            batch_ids = [str(r["batch_id"]) for r in batch_rows]
+            reply_count = 0
+            if batch_ids:
+                bph = ",".join("?" for _ in batch_ids)
+                reply_count = self.store.db.execute(
+                    f"SELECT COUNT(*) FROM workflow_reply WHERE batch_id IN ({bph})", batch_ids
+                ).fetchone()[0]
+                self.store.db.execute(f"DELETE FROM workflow_reply WHERE batch_id IN ({bph})", batch_ids)
+                self.store.db.execute(f"DELETE FROM workflow_batch WHERE batch_id IN ({bph})", batch_ids)
+                self.store.db.execute(f"DELETE FROM gov_batch WHERE batch_id IN ({bph})", batch_ids)
+            self.store.db.execute(f"DELETE FROM workflow_risk WHERE event_id IN ({placeholders})", event_ids)
+            self.store.db.execute(f"DELETE FROM workflow_event WHERE event_id IN ({placeholders})", event_ids)
+            self.store.db.execute(f"DELETE FROM gov_pending WHERE event_id IN ({placeholders})", event_ids)
+            self.store.db.execute(f"DELETE FROM event WHERE event_id IN ({placeholders})", event_ids)
+            self.store.db.commit()
+            self._log("test_records_cleared", events=len(event_ids), batches=len(batch_ids), replies=reply_count)
+            return {"events": len(event_ids), "batches": len(batch_ids), "replies": reply_count}
 
     def clear_diagnostic_exceptions(self) -> dict[str, Any]:
         with self.lock:

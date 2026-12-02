@@ -97,6 +97,7 @@ Base URL：`http://127.0.0.1:8101/api/v1`
 
 - `POST /diagnostics/clear-exceptions`：把当前异常归档，之后新异常继续记录
 - `POST /diagnostics/clear-pending`：把当前待处理归档，之后新待处理继续记录
+- `POST /diagnostics/clear-test-records`：删除 synthetic、console_lab、sim-/dryrun- 和 TEST- 测试记录，保留真实会话
 
 归档只影响诊断展示和统计，不删除事件或发送证据。
 
