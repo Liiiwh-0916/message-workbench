@@ -208,8 +208,8 @@ def _send_jitter_config() -> tuple[float, float]:
             return max(0.0, float(os.getenv(name, str(default))))
         except ValueError:
             return default
-    low = value("P05_SEND_JITTER_MIN_SECONDS", 20.0)
-    high = value("P05_SEND_JITTER_MAX_SECONDS", 60.0)
+    low = value("P05_SEND_JITTER_MIN_SECONDS", 5.0)
+    high = value("P05_SEND_JITTER_MAX_SECONDS", 10.0)
     if os.getenv("P05_SEND_JITTER_ENABLED", "true").strip().lower() in ("0", "false", "no", "off"):
         return 0.0, 0.0
     return low, max(low, high)
