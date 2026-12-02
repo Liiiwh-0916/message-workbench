@@ -129,6 +129,24 @@ export function isPending(event, reply) {
   if (event?.manual_required) return true
   return ['PENDING_APPROVAL', 'QUEUED', 'CLAIMED', 'PENDING_SEND', 'SENDING', 'SENT_UNVERIFIED'].includes(reply?.send_status)
 }
+export function pendingText(event, reply) {
+  if (reply?.send_status === 'PENDING_APPROVAL') return '待审核'
+  if (['QUEUED', 'CLAIMED', 'PENDING_SEND', 'SENDING'].includes(reply?.send_status)) return '等待发送'
+  if (reply?.send_status === 'SENT_UNVERIFIED') return '待确认交付'
+  if (event?.manual_required) return '待人工'
+  if (event?.state === 'PROCESSING') return '生成中'
+  if (event?.state === 'BUFFERING') return '等待批次'
+  if (event?.state === 'OBSERVED') return '待确认'
+  return '待处理'
+}
+
+export function eventCategory(event, reply, risks = []) {
+  if (isException(event, null, reply, risks)) return 'exception'
+  if (isPending(event, reply)) return 'pending'
+  if (event?.state === 'GENERATED') return 'generated'
+  return 'other'
+}
+
 
 export function conclusion(event, batch, reply, risks) {
   const abnormal = abnormalReason(event, batch, reply, risks)
@@ -181,21 +199,17 @@ export function conclusion(event, batch, reply, risks) {
 }
 
 export function countOverview(events, replies, risks) {
-  const abnormal = events.filter((e) => {
-    const r = replies.find((x) => x.batch_id === e.batch_id)
-    return ['FAILED', 'UNKNOWN', 'STALE'].includes(e.state)
-      || ['FAILED', 'UNKNOWN'].includes(r?.send_status)
-      || r?.delivery_state === 'UNKNOWN'
-      || risks.some((x) => x.event_id === e.event_id && x.requires_manual)
-  }).length
-  const generated = events.filter((e) => e.state === 'GENERATED').length
-  const pending = events.filter((e) => {
-    const r = replies.find((x) => x.batch_id === e.batch_id)
-    return ['OBSERVED', 'BUFFERING', 'PROCESSING'].includes(e.state)
-      || e.manual_required
-      || ['PENDING_APPROVAL', 'QUEUED', 'CLAIMED', 'PENDING_SEND', 'SENDING', 'SENT_UNVERIFIED'].includes(r?.send_status)
-  }).length
-  return { total: events.length, generated, abnormal, pending }
+  const categories = events.map((event) => {
+    const reply = replies.find((x) => x.batch_id === event.batch_id)
+    return eventCategory(event, reply, risks.filter((r) => r.event_id === event.event_id))
+  })
+  return {
+    total: categories.length,
+    abnormal: categories.filter((c) => c === 'exception').length,
+    pending: categories.filter((c) => c === 'pending').length,
+    generated: categories.filter((c) => c === 'generated').length,
+    other: categories.filter((c) => c === 'other').length,
+  }
 }
 
 export function buildChain(event, batch, reply, risks, logs) {

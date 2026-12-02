@@ -695,3 +695,14 @@ svg { flex: 0 0 auto; }
 .manual-result-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .manual-result time { color: var(--text-3); font-variant-numeric: tabular-nums; }
 .manual-result .bad { color: var(--red); }
+/* Diagnostics list: mutually exclusive processing categories */
+.diag-filters { display: flex; gap: 3px; }
+.diag-filters button { display: inline-flex; align-items: center; gap: 5px; height: 27px; padding: 0 7px; }
+.diag-filters button b { color: var(--text-3); font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.diag-filters button.active b { color: var(--blue); }
+.diag-event-section { margin-bottom: 6px; }
+.diag-event-section-head { display: flex; align-items: baseline; gap: 6px; padding: 8px 10px 5px; color: var(--text-2); font-size: 12px; font-weight: 500; }
+.diag-event-section-head b { color: var(--text-3); font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.diag-event-section-head small { margin-left: auto; color: var(--text-3); font-size: 11px; font-weight: 400; }
+.diag-event-section:first-child .diag-event-section-head { padding-top: 4px; }
+.diag-event-section-head { position: sticky; top: 0; z-index: 1; background: var(--surface-soft); }
