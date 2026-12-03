@@ -483,6 +483,10 @@ def create_app(engine: WorkflowEngine | None = None) -> FastAPI:
     def send_queue() -> dict:
         return app.state.engine.queue_state()
 
+    @app.get("/api/v1/send-queue/items")
+    def send_queue_items(limit: int = Query(100, ge=1, le=100)) -> dict:
+        return app.state.engine.send_queue_items(limit=limit)
+
     @app.post("/api/v1/send-queue/resume")
     def resume_send_queue() -> dict:
         if os.getenv("P05_AUTO_SEND_ENABLED", "false").lower() not in ("1", "true", "yes"):

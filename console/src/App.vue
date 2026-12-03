@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, watch } from 'vue'
-import { AlertCircle, Check, CheckCircle2, Clock3, LoaderCircle, Play, RefreshCw, Send, Square, Wifi, WifiOff, X } from 'lucide-vue-next'
+import { AlertCircle, Check, CheckCircle2, Clock3, ListOrdered, LoaderCircle, Play, RefreshCw, Send, Square, Wifi, WifiOff, X } from 'lucide-vue-next'
 import AppShell from './components/AppShell.vue'
 import Sidebar from './components/Sidebar.vue'
 import ConversationList from './components/ConversationList.vue'
@@ -9,6 +9,7 @@ import ConversationDetail from './components/ConversationDetail.vue'
 import DiagnosticsLayout from './components/DiagnosticsLayout.vue'
 import SetupPanel from './components/SetupPanel.vue'
 import BatchIngestModal from './components/BatchIngestModal.vue'
+import SendQueueDrawer from './components/SendQueueDrawer.vue'
 import ManualBatchModal from './components/ManualBatchModal.vue'
 import { replyStatus } from './lib/status.js'
 
@@ -17,7 +18,7 @@ const state = reactive({
   loading: true, error: '', lastUpdated: null, busy: false, autoRefresh: true,
   view: 'inbox', selectedConversationKey: null, search: '', filter: 'all',
   detailsOpen: false,
-  testOpen: false, batchOpen: false, manualBatchOpen: false, releaseOpen: false, releaseVerified: false,
+  testOpen: false, batchOpen: false, manualBatchOpen: false, queueOpen: false, releaseOpen: false, releaseVerified: false,
   releaseTarget: '', releaseError: '', names: {},
 })
 const manual = reactive({ open: false, name: '', account: 'p07-account', thread: '', external: '', content: '', key: '', error: '', reuseCurrent: true })
@@ -297,6 +298,7 @@ const detailRows = computed(() => {
 })
 
 const queuePaused = computed(() => state.status?.queuePausedReason || '')
+const queueAttentionCount = computed(() => state.replies.filter((r) => ['SENT_UNVERIFIED', 'UNKNOWN', 'FAILED'].includes(r.send_status)).length)
 const queueCount = computed(() => state.status?.queuedCount || 0)
 
 async function getJson(path) {
@@ -618,6 +620,7 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
     <template #topbar>
       <div class="topbar-title"><h1>{{ state.view === 'inbox' ? '消息工作台' : state.view === 'setup' ? '系统装配' : '诊断中心' }}</h1><span>{{ state.status?.running ? '运行中' : '已停止' }}</span></div>
       <div class="topbar-actions">
+        <button class="queue-pill" title="查看发送队列" @click="state.queueOpen = true"><ListOrdered :size="15" />队列 <b>{{ (state.status?.queuedCount || 0) + (state.status?.pendingApprovalCount || 0) }}</b><span v-if="queueAttentionCount">· {{ queueAttentionCount }} 待处理</span><span v-else-if="state.status?.nextSendInSeconds > 0">· {{ Math.ceil(state.status.nextSendInSeconds) }}s</span></button>
         <label class="approval-toggle" title="打开后新提交的回复需要人工审核才会发送">
           <input type="checkbox" :checked="!!state.status?.sendApprovalRequired" :disabled="state.busy" @change="toggleSendApproval($event.target.checked)" />
           <span>发送审核</span>
@@ -709,6 +712,8 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
         <footer><button class="secondary-button" @click="state.stopConfirmOpen = false">取消</button><button class="stop-button" :disabled="state.busy" @click="confirmStopExperiment"><Square :size="14" />确认停止</button></footer>
       </section>
     </div>
+
+    <SendQueueDrawer v-if="state.queueOpen" :conversations="conversationGroups" @close="state.queueOpen = false" />
 
     <ManualBatchModal
       v-if="state.manualBatchOpen" :conversations="conversationGroups"

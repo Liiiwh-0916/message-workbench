@@ -101,6 +101,31 @@ Base URL：`http://127.0.0.1:8101/api/v1`
 
 归档只影响诊断展示和统计，不删除事件或发送证据。
 
+## 发送队列进度
+
+### `GET /send-queue/items`
+
+返回当前发送中、排队中、待审核、待确认/异常的队列条目和计数：
+
+```json
+{
+  "current": null,
+  "items": [],
+  "counts": {
+    "queued": 0,
+    "sending": 0,
+    "pendingApproval": 0,
+    "sentUnverified": 0,
+    "unknown": 0,
+    "failed": 0
+  },
+  "nextSendInSeconds": 0,
+  "jitter": {"minSeconds": 5, "maxSeconds": 10}
+}
+```
+
+前端顶部「队列」入口会打开只读进度抽屉。阶段显示来自真实 `send_status`，不伪造百分比或 ETA。
+
 ## 查询
 
 - `GET /events?state=&conversationKey=&limit=`

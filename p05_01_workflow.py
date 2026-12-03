@@ -755,6 +755,50 @@ class WorkflowEngine:
                     "sendJitterMaxSeconds": self.send_jitter_max_seconds,
                     "nextSendInSeconds": max(0.0, round(self._next_send_at - time.monotonic(), 1))}
 
+    def send_queue_items(self, limit: int = 100) -> dict[str, Any]:
+        with self.lock:
+            rows = self.store.db.execute(
+                """SELECT reply_id,batch_id,content,send_status,delivery_state,
+                          target_thread_id,user_id,conversation_id,created_at,sent_at,
+                          assistant_message_id
+                   FROM workflow_reply
+                   WHERE send_status IN
+                     ('CLAIMED','SENDING','PENDING_SEND','QUEUED','PENDING_APPROVAL',
+                      'SENT_UNVERIFIED','UNKNOWN','FAILED')
+                   ORDER BY CASE send_status
+                     WHEN 'CLAIMED' THEN 1 WHEN 'SENDING' THEN 1
+                     WHEN 'PENDING_SEND' THEN 2 WHEN 'PENDING_APPROVAL' THEN 3
+                     WHEN 'QUEUED' THEN 4 WHEN 'SENT_UNVERIFIED' THEN 5
+                     WHEN 'UNKNOWN' THEN 6 WHEN 'FAILED' THEN 7 ELSE 8 END,
+                     created_at ASC
+                   LIMIT ?""",
+                (max(1, min(limit, 100)),),
+            ).fetchall()
+            items = []
+            for position, row in enumerate(rows, 1):
+                item = dict(row)
+                item["position"] = position
+                items.append(item)
+            counts = {
+                "queued": sum(1 for r in rows if r["send_status"] == "QUEUED"),
+                "sending": sum(1 for r in rows if r["send_status"] in ("CLAIMED", "SENDING", "PENDING_SEND")),
+                "pendingApproval": sum(1 for r in rows if r["send_status"] == "PENDING_APPROVAL"),
+                "sentUnverified": sum(1 for r in rows if r["send_status"] == "SENT_UNVERIFIED"),
+                "unknown": sum(1 for r in rows if r["send_status"] == "UNKNOWN"),
+                "failed": sum(1 for r in rows if r["send_status"] == "FAILED"),
+            }
+            current = next((r for r in items if r["send_status"] in ("CLAIMED", "SENDING", "PENDING_SEND")), None)
+            return {
+                "current": current,
+                "items": items,
+                "counts": counts,
+                "nextSendInSeconds": max(0.0, round(self._next_send_at - time.monotonic(), 1)),
+                "jitter": {"minSeconds": self.send_jitter_min_seconds,
+                            "maxSeconds": self.send_jitter_max_seconds},
+                "pausedReason": self.store.queue_paused(),
+                "approvalRequired": self.store.send_approval_required(),
+            }
+
     def clear_test_records(self) -> dict[str, Any]:
         with self.lock:
             if self.running:
