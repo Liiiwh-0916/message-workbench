@@ -8,6 +8,7 @@ const props = defineProps({
   batches: { type: Array, default: () => [] },
   replies: { type: Array, default: () => [] },
   risks: { type: Array, default: () => [] },
+  names: { type: Object, default: () => ({}) },
   baselineAt: { type: String, default: null },
   pendingBaselineAt: { type: String, default: null },
   selectedId: { type: String, default: null },
@@ -62,6 +63,20 @@ const sections = computed(() => categories
     rows: visibleRows.value.filter((row) => row.category === category.key),
   }))
   .filter((section) => section.rows.length))
+function ownerOf(event) {
+  const key = event?.conversation_key || ''
+  return props.names[key] || props.names[event?.externalUserId] || ''
+}
+function ownerLabel(event) {
+  const name = ownerOf(event)
+  if (name) return name
+  const thread = /(?:fb-thread[-:])(\d+)/.exec(event?.externalUserId || event?.conversation_key || '')
+  if (thread) return `Thread ${thread[1].slice(-6)}`
+  return '未命名会话'
+}
+function ownerInitial(event) {
+  return ownerLabel(event).trim().slice(0, 1).toUpperCase() || '?'
+}
 function timeOf(value) {
   if (!value) return '—'
   const d = new Date(value)
@@ -90,9 +105,13 @@ function choose(id) { emit('select', id) }
           :class="{ active: row.event.event_id === selectedId, exception: row.category === 'exception' }"
           @click="choose(row.event.event_id)"
         >
+          <span class="event-owner-line">
+            <span class="event-owner-avatar">{{ ownerInitial(row.event) }}</span>
+            <strong class="event-owner" dir="auto">{{ ownerLabel(row.event) }}</strong>
+            <time>{{ timeOf(row.time) }}</time>
+          </span>
           <span class="event-line-1">
             <strong dir="auto">{{ row.event.content || '（无正文）' }}</strong>
-            <time>{{ timeOf(row.time) }}</time>
           </span>
           <span class="event-line-2">
             <span v-if="row.category === 'exception'" class="event-reason" dir="auto">{{ row.reason || row.state }}</span>

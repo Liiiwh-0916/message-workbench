@@ -670,7 +670,7 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
 
     <DiagnosticsLayout
       v-else :events="state.events" :batches="state.batches" :replies="state.replies"
-      :risks="state.risks" :logs="state.logs" :status="state.status"
+      :risks="state.risks" :names="state.names" :logs="state.logs" :status="state.status"
       @refresh="refresh" @test="state.testOpen = true" @batch-test="state.batchOpen = true" @clear-exceptions="clearDiagnosticExceptions" @clear-pending="clearDiagnosticPending" @clear-test="clearTestRecords"
     />
 

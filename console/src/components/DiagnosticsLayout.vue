@@ -13,6 +13,7 @@ const props = defineProps({
   batches: { type: Array, default: () => [] },
   replies: { type: Array, default: () => [] },
   risks: { type: Array, default: () => [] },
+  names: { type: Object, default: () => ({}) },
   logs: { type: Array, default: () => [] },
   status: { type: Object, default: null },
 })
@@ -101,7 +102,7 @@ function timeOf(value) {
     </header>
 
     <div v-if="mode === 'events'" class="diag-event-layout">
-      <DiagnosticEventList :events="orderedEvents" :batches="batches" :replies="replies" :risks="risks" :baseline-at="status?.diagnosticBaselineAt" :pending-baseline-at="status?.diagnosticPendingBaselineAt" :selected-id="selectedEventId" @select="selectedEventId = $event" />
+      <DiagnosticEventList :events="orderedEvents" :batches="batches" :replies="replies" :risks="risks" :names="names" :baseline-at="status?.diagnosticBaselineAt" :pending-baseline-at="status?.diagnosticPendingBaselineAt" :selected-id="selectedEventId" @select="selectedEventId = $event" />
       <DiagnosticEventDetail :event="event" :batch="batch" :reply="reply" :risks="risks" :logs="logs" @open-batch="developerTab = 'batches'; mode = 'developer'" />
       <DiagnosticChain :nodes="chain" />
     </div>
